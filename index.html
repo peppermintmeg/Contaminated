@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RWY Contaminated Area Calculator </title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            margin: 20px;
+            background-color: #f4f7f6;
+            color: #333;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #ffffff;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        h1 {
+            text-align: center;
+            color: #005a9c;
+        }
+        .input-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input[type="text"] {
+            width: 95%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+        button {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            background-color: #007bff;
+            color: white;
+            font-size: 18px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        #result {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #e6f7ff;
+            border: 1px solid #b3e0ff;
+            border-radius: 4px;
+            font-size: 1.2em;
+            font-weight: bold;
+            text-align: center;
+            display: none; /* 最初は隠しておく */
+        }
+    </style>
+    </head>
+<body>
+
+    <div class="container">
+        <h1>Contaminated Area</h1>
+
+        <div class="input-group">
+            <label for="point1">Start Point (Lat, Lon)</label>
+            <input type="text" id="point1" placeholder="e.g., 47°39'3.738 N, 106°47'48.611 E">
+        </div>
+        <div class="input-group">
+            <label for="point2">End Point (Lat, Lon)</label>
+            <input type="text" id="point2" placeholder="e.g., 47°38'50.123 N, 106°47'30.456 E">
+        </div>
+
+        <div class="input-group">
+            <label for="widthInput">Width (m)</label>
+            <input type="text" id="widthInput" value="45" placeholder="Enter width in meters">
+        </div>
+
+        <button onclick="calculateDistance()">Calculate Distance & Area</button>
+
+        <div id="result"></div>
+    </div>
+
+    <script>
+        // 度分秒(DMS)の文字列（例: "47°39'3.738 N"）を 10進法の数値に変換する関数
+        function convertDMSToDecimal(dmsStr) {
+            dmsStr = dmsStr.trim().toUpperCase();
+
+            let direction = 1;
+            if (dmsStr.endsWith('S') || dmsStr.endsWith('W')) {
+                direction = -1;
+            }
+
+            // 正規表現で 度、分、秒（小数点含む）の数値を抽出
+            const matches = dmsStr.match(/[\d.]+/g);
+
+            if (!matches || matches.length < 1) {
+                return NaN; // 数値が見つからない
+            }
+
+            const degrees = parseFloat(matches[0] || 0);
+            const minutes = parseFloat(matches[1] || 0);
+            const seconds = parseFloat(matches[2] || 0);
+
+            if (isNaN(degrees)) return NaN;
+
+            const decimal = degrees + (minutes / 60) + (seconds / 3600);
+            return decimal * direction;
+        }
+
+        // 1点の入力文字列（例: "47°39'3.738 N, 106°47'48.611 E"）を 緯度と経度のペアに変換する関数
+        function parseDMSToLatLon(pointStr) {
+            const parts = pointStr.split(',');
+            if (parts.length < 2) {
+                // カンマが含まれていない場合
+                return null;
+            }
+
+            const lat = convertDMSToDecimal(parts[0]);
+            const lon = convertDMSToDecimal(parts[1]);
+
+            if (isNaN(lat) || isNaN(lon)) {
+                return null;
+            }
+
+            return { lat: lat, lon: lon };
+        }
+
+        // メインの計算実行関数
+        function calculateDistance() {
+            const point1Text = document.getElementById('point1').value;
+            const point2Text = document.getElementById('point2').value;
+            const widthText = document.getElementById('widthInput').value;
+
+            if (point1Text === "" || point2Text === "") {
+                alert("Please fill in both Start Point and End Point.");
+                return;
+            }
+
+            const width = parseFloat(widthText);
+            if (isNaN(width) || width <= 0) {
+                alert("Please enter a valid positive number for Width (m).");
+                return;
+            }
+
+            const p1 = parseDMSToLatLon(point1Text);
+            const p2 = parseDMSToLatLon(point2Text);
+
+            if (p1 === null || p2 === null) {
+                alert("Invalid input format. \nPlease use the format: 47°39'3.738 N, 106°47'48.611 E \n(Note: Use a period '.' for decimal seconds.)");
+                return;
+            }
+
+            // ヒュベニの公式を使った計算 (前回と同じ)
+            const R = 6378137.0; // 地球の半径 (m)
+            const P = Math.PI / 180; // 度からラジアンへ変換
+
+            const lat1 = p1.lat;
+            const lon1 = p1.lon;
+            const lat2 = p2.lat;
+            const lon2 = p2.lon;
+
+            const dLat = (lat2 - lat1) * P;
+            const dLon = (lon2 - lon1) * P;
+            const lat1Rad = lat1 * P;
+            const lat2Rad = lat2 * P;
+
+            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                      Math.sin(dLon / 2) * Math.sin(dLon / 2) * Math.cos(lat1Rad) * Math.cos(lat2Rad);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            const distanceMeters = R * c; // 距離 (メートル)
+            const distanceKm = distanceMeters / 1000; // 距離 (キロメートル)
+
+            // 距離 (m) と 幅 (m) から Area (m²) を計算
+            const areaSquareMeters = distanceMeters * width;
+            const areaHectares = areaSquareMeters / 10000; // ヘクタール (ha) への変換
+
+            // 結果を表示
+            const resultElement = document.getElementById('result');
+            resultElement.innerHTML = `
+                <p><strong>Distance (Length):</strong> ${distanceKm.toFixed(3)} km (${distanceMeters.toFixed(0)} m)</p>
+                <p><strong>Width:</strong> ${width.toFixed(2)} m</p>
+                <hr>
+                <p><strong>Area (Distance * Width):</strong> ${areaSquareMeters.toFixed(2)} m² (${areaHectares.toFixed(4)} ha)</p>
+            `;
+            resultElement.style.display = 'block';
+        }
+    </script>
+    </body>
+</html>
